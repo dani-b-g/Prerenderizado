@@ -1,0 +1,15 @@
+<div class="app-shell">
+  <header class="topbar">
+    <a class="brand" routerLink="/">Prerenderizado</a>
+
+    <nav class="nav" aria-label="Rutas principales">
+      <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Inicio</a>
+      <a [routerLink]="['/usuarios', '42']" routerLinkActive="active">Usuario 42</a>
+      <a [routerLink]="['/usuarios', '128']" routerLinkActive="active">Usuario 128</a>
+    </nav>
+  </header>
+
+  <main class="content">
+    <router-outlet />
+  </main>
+</div>

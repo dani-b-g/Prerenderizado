@@ -1,0 +1,26 @@
+<section class="detail">
+  <a class="back" routerLink="/">Volver al inicio</a>
+
+  <p class="eyebrow">Ruta parametrizada</p>
+  <h1>Detalle del usuario {{ userId$ | async }}</h1>
+  <p class="intro">
+    Esta vista lee el parametro <code>id</code> desde la URL activa.
+  </p>
+
+  <div class="route-info">
+    <div>
+      <span>Patron de ruta</span>
+      <strong>/usuarios/:id</strong>
+    </div>
+    <div>
+      <span>URL actual de ejemplo</span>
+      <strong>/usuarios/{{ userId$ | async }}</strong>
+    </div>
+  </div>
+
+  <div class="examples" aria-label="Cambiar usuario">
+    <a [routerLink]="['/usuarios', '42']">Usuario 42</a>
+    <a [routerLink]="['/usuarios', '128']">Usuario 128</a>
+    <a [routerLink]="['/usuarios', '204']">Usuario 204</a>
+  </div>
+</section>

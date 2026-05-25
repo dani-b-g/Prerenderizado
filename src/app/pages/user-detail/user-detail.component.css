@@ -1,0 +1,91 @@
+.detail {
+  background: #ffffff;
+  border: 1px solid #d9e1ec;
+  border-radius: 8px;
+  padding: clamp(1.25rem, 4vw, 2.5rem);
+}
+
+.back {
+  color: #0f3d75;
+  display: inline-block;
+  margin-bottom: 2rem;
+  text-decoration: none;
+}
+
+.back:hover {
+  text-decoration: underline;
+}
+
+.eyebrow {
+  color: #2f6f5e;
+  font-size: 0.78rem;
+  font-weight: 700;
+  margin: 0 0 0.5rem;
+  text-transform: uppercase;
+}
+
+h1,
+p {
+  margin-top: 0;
+}
+
+h1 {
+  color: #111827;
+  font-size: clamp(2rem, 5vw, 3rem);
+  line-height: 1.1;
+}
+
+.intro {
+  color: #475569;
+  font-size: 1.05rem;
+  line-height: 1.6;
+}
+
+code {
+  background: #eef2f7;
+  border-radius: 4px;
+  color: #0f172a;
+  padding: 0.1rem 0.3rem;
+}
+
+.route-info {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  margin: 2rem 0;
+}
+
+.route-info div {
+  border: 1px solid #d9e1ec;
+  border-radius: 8px;
+  padding: 1rem;
+}
+
+.route-info span {
+  color: #64748b;
+  display: block;
+  font-size: 0.85rem;
+  margin-bottom: 0.5rem;
+}
+
+.route-info strong {
+  color: #172033;
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.examples a {
+  border: 1px solid #9bb4d3;
+  border-radius: 8px;
+  color: #0f3d75;
+  background: #edf5ff;
+  font-weight: 700;
+  padding: 0.7rem 0.9rem;
+  text-decoration: none;
+}

@@ -1,0 +1,19 @@
+{
+  "$schema": "./export-views.schema.json",
+  "outputDir": "HTML",
+  "routes": [
+    "/"
+  ],
+  "parameterizedRoutes": [
+    {
+      "route": "/usuarios/:id",
+      "params": {
+        "id": [
+          "42",
+          "128",
+          "204"
+        ]
+      }
+    }
+  ]
+}

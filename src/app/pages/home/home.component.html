@@ -1,0 +1,33 @@
+<section class="hero">
+  <p class="eyebrow">Angular 19 standalone</p>
+  <h1>Aplicacion sencilla con rutas de ejemplo</h1>
+  <p class="intro">
+    Esta vista muestra una navegacion basica y enlaces hacia una ruta parametrizada.
+  </p>
+
+  <div class="actions">
+    <a class="primary" [routerLink]="['/usuarios', '42']">Abrir usuario 42</a>
+    <a class="secondary" [routerLink]="['/usuarios', '128']">Abrir usuario 128</a>
+  </div>
+</section>
+
+<section class="list" aria-labelledby="users-title">
+  <div class="section-heading">
+    <p class="eyebrow">Ejemplos</p>
+    <h2 id="users-title">Usuarios disponibles</h2>
+  </div>
+
+  <div class="grid">
+    @for (user of examples; track user.id) {
+      <article class="user-card">
+        <div>
+          <span class="id">ID {{ user.id }}</span>
+          <h3>{{ user.name }}</h3>
+          <p>{{ user.area }}</p>
+        </div>
+
+        <a [routerLink]="['/usuarios', user.id]">Ver detalle</a>
+      </article>
+    }
+  </div>
+</section>
