@@ -11,6 +11,11 @@
       "type": "string",
       "default": "HTML"
     },
+    "cleanHtml": {
+      "type": "boolean",
+      "default": true,
+      "description": "When true, removes Angular runtime artifacts from the exported HTML files."
+    },
     "routes": {
       "type": "array",
       "items": {

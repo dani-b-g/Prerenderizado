@@ -38,7 +38,7 @@ This will compile your project and store the build artifacts in the `dist/` dire
 
 ## Export static HTML views
 
-The project includes a CLI named `export-views` that prerenders the configured routes and copies only the generated HTML files to the root `HTML/` folder.
+The project includes a CLI named `export-views` that prerenders the configured routes and copies only the generated HTML files to the root `HTML/` folder using flat filenames.
 
 ```bash
 npm run export:views
@@ -56,6 +56,7 @@ Routes are configured in `export-views.config.json`. Parameterized routes use ex
 ```json
 {
   "outputDir": "HTML",
+  "cleanHtml": true,
   "routes": ["/"],
   "parameterizedRoutes": [
     {
@@ -69,6 +70,14 @@ Routes are configured in `export-views.config.json`. Parameterized routes use ex
 ```
 
 Use `export-views init --force` to regenerate the JSON and choose values for parameterized routes interactively. Use `export-views routes` to preview the final expanded route list.
+
+Example output files:
+
+```txt
+HTML/index.html
+HTML/usuarios_42_index.html
+HTML/usuarios_128_index.html
+```
 
 ## Running unit tests
 

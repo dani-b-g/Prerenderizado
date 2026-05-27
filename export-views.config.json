@@ -1,6 +1,7 @@
 {
   "$schema": "./export-views.schema.json",
   "outputDir": "HTML",
+  "cleanHtml": true,
   "routes": [
     "/"
   ],
@@ -11,7 +12,8 @@
         "id": [
           "42",
           "128",
-          "204"
+          "204",
+          "111"
         ]
       }
     }

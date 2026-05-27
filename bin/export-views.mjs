@@ -6,6 +6,7 @@ import { existsSync } from 'node:fs';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
+import * as parse5 from 'parse5';
 
 const CONFIG_FILE = 'export-views.config.json';
 const ROUTES_FILE = '.export-views-routes.txt';
@@ -112,6 +113,7 @@ async function initConfig(workspaceRoot, project, configPath, options) {
   const config = {
     $schema: './export-views.schema.json',
     outputDir: 'HTML',
+    cleanHtml: true,
     routes: [],
     parameterizedRoutes: []
   };
@@ -354,14 +356,15 @@ async function runAngularBuild(workspaceRoot, projectName) {
 async function copyHtmlOutput(workspaceRoot, project, config, routes) {
   const browserOutput = getBrowserOutputPath(workspaceRoot, project);
   const outputRoot = path.resolve(workspaceRoot, config.outputDir ?? 'HTML');
+  const cleanHtml = config.cleanHtml !== false;
   assertInsideWorkspace(workspaceRoot, outputRoot);
 
   await fs.rm(outputRoot, { recursive: true, force: true });
 
   const missingRoutes = [];
   for (const route of routes) {
-    const source = getRouteHtmlPath(browserOutput, route);
-    const destination = getRouteHtmlPath(outputRoot, route);
+    const source = getNestedRouteHtmlPath(browserOutput, route);
+    const destination = getFlatRouteHtmlPath(outputRoot, route);
 
     if (!existsSync(source)) {
       missingRoutes.push(route);
@@ -369,14 +372,162 @@ async function copyHtmlOutput(workspaceRoot, project, config, routes) {
     }
 
     await fs.mkdir(path.dirname(destination), { recursive: true });
-    await fs.copyFile(source, destination);
+    const html = await fs.readFile(source, 'utf8');
+    const output = cleanHtml ? cleanAngularHtml(html) : html;
+    await fs.writeFile(destination, output, 'utf8');
   }
 
   if (missingRoutes.length) {
     throw new Error(`No se encontraron HTML prerenderizados para: ${missingRoutes.join(', ')}`);
   }
 
-  console.log(`HTML exportado en ${path.relative(workspaceRoot, outputRoot)} (${routes.length} rutas).`);
+  const suffix = cleanHtml ? ' limpio' : '';
+  console.log(`HTML${suffix} exportado en ${path.relative(workspaceRoot, outputRoot)} (${routes.length} rutas).`);
+}
+
+function cleanAngularHtml(html) {
+  const document = parse5.parse(html);
+  cleanNode(document);
+  return `${parse5.serialize(document).trim()}\n`;
+}
+
+function cleanNode(node) {
+  if (!node.childNodes) {
+    cleanAttributes(node);
+    return;
+  }
+
+  const cleanedChildren = [];
+  for (const child of node.childNodes) {
+    if (shouldRemoveNode(child)) {
+      continue;
+    }
+
+    cleanNode(child);
+
+    if (shouldUnwrapNode(child)) {
+      cleanedChildren.push(...child.childNodes);
+    } else {
+      cleanedChildren.push(child);
+    }
+  }
+
+  node.childNodes = cleanedChildren;
+  cleanStyleContent(node);
+  cleanAttributes(node);
+}
+
+function cleanAttributes(node) {
+  if (!node.attrs) {
+    return;
+  }
+
+  node.attrs = node.attrs.filter((attr) => !isAngularAttribute(attr) && !isEmptyClassAttribute(attr));
+}
+
+function shouldRemoveNode(node) {
+  if (node.nodeName === '#comment') {
+    return true;
+  }
+
+  if (node.tagName === 'router-outlet') {
+    return true;
+  }
+
+  if (node.tagName === 'script') {
+    return isAngularScript(node);
+  }
+
+  if (node.tagName === 'link') {
+    return isAngularAssetLink(node);
+  }
+
+  return false;
+}
+
+function shouldUnwrapNode(node) {
+  return node.tagName === 'ng-component' || /^app-/.test(node.tagName ?? '');
+}
+
+function isAngularAttribute(attr) {
+  const name = attr.name.toLowerCase();
+
+  return name === 'ng-version'
+    || name === 'ng-server-context'
+    || name === 'ng-app-id'
+    || name === 'ngh'
+    || name === 'data-beasties-container'
+    || name.startsWith('ng-reflect-')
+    || name.startsWith('_ngcontent-')
+    || name.startsWith('_nghost-')
+    || name === 'routerlink'
+    || name === 'routerlinkactive'
+    || name === 'routerlinkactiveoptions';
+}
+
+function isEmptyClassAttribute(attr) {
+  return attr.name.toLowerCase() === 'class' && !attr.value.trim();
+}
+
+function cleanStyleContent(node) {
+  if (node.tagName !== 'style' || !node.childNodes) {
+    return;
+  }
+
+  for (const child of node.childNodes) {
+    if (child.nodeName === '#text') {
+      child.value = cleanAngularCss(child.value);
+    }
+  }
+}
+
+function cleanAngularCss(css) {
+  return css
+    .replace(/\[_ngcontent-[^\]]+\]/g, '')
+    .replace(/\[_nghost-[^\]]+\]/g, 'body')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/\s+([,{>+~:])/g, '$1')
+    .replace(/([,{>+~:])\s+/g, '$1')
+    .trim();
+}
+
+function isAngularScript(node) {
+  const id = getAttribute(node, 'id');
+  const src = getAttribute(node, 'src');
+  const type = getAttribute(node, 'type');
+
+  if (id?.startsWith('ng-')) {
+    return true;
+  }
+
+  if (src) {
+    return isAngularBundlePath(src);
+  }
+
+  return type === 'module';
+}
+
+function isAngularAssetLink(node) {
+  const rel = getAttribute(node, 'rel');
+  const href = getAttribute(node, 'href');
+
+  return rel === 'modulepreload'
+    || (rel === 'preload' && href !== undefined && isAngularBundlePath(href))
+    || (rel === 'stylesheet' && href !== undefined && isAngularStylesheetPath(href));
+}
+
+function isAngularBundlePath(value) {
+  const filename = value.split('/').pop() ?? value;
+  return /^(main|polyfills|runtime|scripts|chunk)-.+\.js$/.test(filename);
+}
+
+function isAngularStylesheetPath(value) {
+  const filename = value.split('/').pop() ?? value;
+  return /^styles-.+\.css$/.test(filename);
+}
+
+function getAttribute(node, name) {
+  return node.attrs?.find((attr) => attr.name.toLowerCase() === name)?.value;
 }
 
 function getBrowserOutputPath(workspaceRoot, project) {
@@ -394,13 +545,44 @@ function getBrowserOutputPath(workspaceRoot, project) {
   return path.resolve(workspaceRoot, base, outputPath.browser ?? 'browser');
 }
 
-function getRouteHtmlPath(basePath, route) {
+function getNestedRouteHtmlPath(basePath, route) {
   const normalized = normalizeRoute(route);
   if (normalized === '/') {
     return path.join(basePath, 'index.html');
   }
 
   return path.join(basePath, ...normalized.slice(1).split('/'), 'index.html');
+}
+
+function getFlatRouteHtmlPath(basePath, route) {
+  const normalized = normalizeRoute(route);
+  if (normalized === '/') {
+    return path.join(basePath, 'index.html');
+  }
+
+  const filename = `${normalized
+    .slice(1)
+    .split('/')
+    .map(toSafeFilenameSegment)
+    .join('_')}_index.html`;
+
+  return path.join(basePath, filename);
+}
+
+function toSafeFilenameSegment(segment) {
+  let value = segment;
+
+  try {
+    value = decodeURIComponent(segment);
+  } catch {
+    value = segment;
+  }
+
+  return value
+    .trim()
+    .replace(/[^A-Za-z0-9._-]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    || 'route';
 }
 
 function assertInsideWorkspace(workspaceRoot, targetPath) {
