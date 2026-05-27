@@ -51,7 +51,7 @@ npm link
 export-views
 ```
 
-Routes are configured in `export-views.config.json`. Parameterized routes use explicit values:
+Routes are configured in `NAUF/export-html.config.json`. Parameterized routes use explicit values:
 
 ```json
 {

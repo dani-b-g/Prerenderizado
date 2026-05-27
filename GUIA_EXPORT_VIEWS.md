@@ -22,9 +22,9 @@ export-views
 
 Ese comando:
 
-1. Lee `export-views.config.json`.
+1. Lee `NAUF/export-html.config.json`.
 2. Expande las rutas parametrizadas.
-3. Escribe `.export-views-routes.txt`.
+3. Escribe `NAUF/export-html-routes.txt`.
 4. Ejecuta el build/prerender de Angular.
 5. Copia los HTML generados a `HTML/`.
 
@@ -45,7 +45,7 @@ La ruta `/` se mantiene como `HTML/index.html`. El resto de rutas se guardan com
 export-views routes
 ```
 
-Este comando no ejecuta build. Solo muestra la lista final de rutas expandida desde `export-views.config.json`.
+Este comando no ejecuta build. Solo muestra la lista final de rutas expandida desde `NAUF/export-html.config.json`.
 
 Ejemplo:
 
@@ -65,7 +65,7 @@ export-views routes --write
 Esto genera:
 
 ```txt
-.export-views-routes.txt
+NAUF/export-html-routes.txt
 ```
 
 Ese archivo es el que Angular usa como `routesFile` para prerenderizar.
@@ -79,7 +79,7 @@ export-views init --force
 Este comando vuelve a descubrir rutas desde el proyecto y regenera:
 
 ```txt
-export-views.config.json
+NAUF/export-html.config.json
 ```
 
 Si la terminal es interactiva, permite decidir que rutas incluir y que valores usar para parametros.
@@ -92,13 +92,13 @@ export-views init --force --yes
 
 ### Cambiar valores de rutas parametrizadas
 
-Edita directamente `export-views.config.json`.
+Edita directamente `NAUF/export-html.config.json`.
 
 Ejemplo:
 
 ```json
 {
-  "$schema": "./export-views.schema.json",
+  "$schema": "./export-html.schema.json",
   "outputDir": "HTML",
   "cleanHtml": true,
   "routes": [
@@ -138,7 +138,7 @@ export-views
 
 ### Desactivar la limpieza HTML
 
-La limpieza se controla desde `export-views.config.json`:
+La limpieza se controla desde `NAUF/export-html.config.json`:
 
 ```json
 "cleanHtml": true
@@ -197,19 +197,19 @@ bin/export-views.mjs
 La configuracion de rutas vive en:
 
 ```txt
-export-views.config.json
+NAUF/export-html.config.json
 ```
 
 El esquema del JSON vive en:
 
 ```txt
-export-views.schema.json
+NAUF/export-html.schema.json
 ```
 
 El archivo temporal que Angular consume para prerenderizar vive en:
 
 ```txt
-.export-views-routes.txt
+NAUF/export-html-routes.txt
 ```
 
 La limpieza del HTML final se ejecuta durante la copia a `HTML/`.
@@ -223,8 +223,8 @@ angular.json
 Las entradas SSR/SSG son:
 
 ```txt
-src/main.server.ts
-src/app/app.config.server.ts
+NAUF/main.server.ts
+NAUF/app.config.server.ts
 ```
 
 ### Comandos internos
@@ -252,7 +252,7 @@ export-views build
 
 ### Flujo de `export-views init`
 
-`init` descubre rutas y genera `export-views.config.json`.
+`init` descubre rutas, asegura la configuracion Angular necesaria y genera `NAUF/export-html.config.json`.
 
 Paso a paso:
 
@@ -304,7 +304,7 @@ Con eso genera:
 }
 ```
 
-Importante: la inferencia es una ayuda inicial. La fuente final de verdad es siempre `export-views.config.json`.
+Importante: la inferencia es una ayuda inicial. La fuente final de verdad es siempre `NAUF/export-html.config.json`.
 
 ### Flujo de `export-views routes`
 
@@ -312,7 +312,7 @@ Importante: la inferencia es una ayuda inicial. La fuente final de verdad es sie
 
 Paso a paso:
 
-1. Lee `export-views.config.json`.
+1. Lee `NAUF/export-html.config.json`.
 2. Toma las rutas simples de `routes`.
 3. Toma las rutas parametrizadas de `parameterizedRoutes`.
 4. Reemplaza cada parametro por sus valores configurados.
@@ -374,9 +374,9 @@ Resultado:
 
 Paso a paso:
 
-1. Lee `export-views.config.json`.
+1. Lee `NAUF/export-html.config.json`.
 2. Expande todas las rutas.
-3. Escribe `.export-views-routes.txt`.
+3. Escribe `NAUF/export-html-routes.txt`.
 4. Ejecuta Angular CLI local con Node:
 
 ```bash
@@ -387,9 +387,9 @@ node ./node_modules/@angular/cli/bin/ng.js build prerenderizado --configuration 
 6. `angular.json` tiene configurado:
 
 ```json
-"server": "src/main.server.ts",
+"server": "NAUF/main.server.ts",
 "prerender": {
-  "routesFile": ".export-views-routes.txt",
+  "routesFile": "NAUF/export-html-routes.txt",
   "discoverRoutes": false
 }
 ```
@@ -417,11 +417,11 @@ Angular necesita una entrada server para renderizar HTML real en build time.
 Por eso se agregaron:
 
 ```txt
-src/main.server.ts
-src/app/app.config.server.ts
+NAUF/main.server.ts
+NAUF/app.config.server.ts
 ```
 
-`src/main.server.ts` exporta el bootstrap server:
+`NAUF/main.server.ts` exporta el bootstrap server:
 
 ```ts
 const bootstrap = (context: BootstrapContext) => bootstrapApplication(AppComponent, config, context);
@@ -439,7 +439,7 @@ El exportador:
 2. Ignora `**`.
 3. Ignora redirects.
 4. No intenta adivinar parametros durante `routes` ni durante `build`.
-5. Usa `export-views.config.json` como fuente final.
+5. Usa `NAUF/export-html.config.json` como fuente final.
 6. Copia solo archivos `.html` a `HTML/`.
 7. Limpia metadatos Angular si `cleanHtml` esta activo.
 8. Guarda las rutas exportadas como archivos planos, no como subdirectorios.
@@ -472,4 +472,4 @@ Casos que conviene configurar manualmente:
 4. Rutas generadas dinamicamente.
 5. Slugs que no aparecen escritos en `.ts` o `.html`.
 
-En esos casos, edita `export-views.config.json` directamente o genera ese JSON desde otra fuente antes de ejecutar `export-views`.
+En esos casos, edita `NAUF/export-html.config.json` directamente o genera ese JSON desde otra fuente antes de ejecutar `export-views`.

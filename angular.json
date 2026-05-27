@@ -44,9 +44,9 @@
             "outputPath": "dist/prerenderizado",
             "index": "src/index.html",
             "browser": "src/main.ts",
-            "server": "src/main.server.ts",
+            "server": "NAUF/main.server.ts",
             "prerender": {
-              "routesFile": ".export-views-routes.txt",
+              "routesFile": "NAUF/export-html-routes.txt",
               "discoverRoutes": false
             },
             "polyfills": [

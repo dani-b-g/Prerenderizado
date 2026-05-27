@@ -1,5 +1,5 @@
 {
-  "$schema": "./export-views.schema.json",
+  "$schema": "./export-html.schema.json",
   "outputDir": "HTML",
   "cleanHtml": true,
   "routes": [

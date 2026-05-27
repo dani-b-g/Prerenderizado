@@ -8,8 +8,70 @@ import path from 'node:path';
 import process from 'node:process';
 import * as parse5 from 'parse5';
 
-const CONFIG_FILE = 'export-views.config.json';
-const ROUTES_FILE = '.export-views-routes.txt';
+const NAUF_DIR = 'NAUF';
+const CONFIG_FILE = `${NAUF_DIR}/export-html.config.json`;
+const SCHEMA_FILE = `${NAUF_DIR}/export-html.schema.json`;
+const ROUTES_FILE = `${NAUF_DIR}/export-html-routes.txt`;
+const SERVER_ENTRY_FILE = `${NAUF_DIR}/main.server.ts`;
+const SERVER_CONFIG_FILE = `${NAUF_DIR}/app.config.server.ts`;
+
+const EXPORT_SCHEMA = {
+  $schema: 'https://json-schema.org/draft/2020-12/schema',
+  title: 'nauf export-html config',
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    $schema: {
+      type: 'string'
+    },
+    outputDir: {
+      type: 'string',
+      default: 'HTML'
+    },
+    cleanHtml: {
+      type: 'boolean',
+      default: true,
+      description: 'When true, removes Angular runtime artifacts from the exported HTML files.'
+    },
+    routes: {
+      type: 'array',
+      items: {
+        type: 'string'
+      },
+      default: []
+    },
+    parameterizedRoutes: {
+      type: 'array',
+      default: [],
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: [
+          'route',
+          'params'
+        ],
+        properties: {
+          route: {
+            type: 'string'
+          },
+          params: {
+            type: 'object',
+            additionalProperties: {
+              type: 'array',
+              items: {
+                type: [
+                  'string',
+                  'number',
+                  'boolean'
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+};
 
 const commandNames = new Set(['init', 'routes', 'build', 'help']);
 
@@ -32,11 +94,13 @@ async function main() {
   const configPath = path.resolve(workspaceRoot, options.config ?? CONFIG_FILE);
 
   if (command === 'init') {
+    await ensureAngularExportSetup(workspaceRoot, angularWorkspace, project, options);
     await initConfig(workspaceRoot, project, configPath, options);
     return;
   }
 
   if (!existsSync(configPath)) {
+    await ensureAngularExportSetup(workspaceRoot, angularWorkspace, project, options);
     await initConfig(workspaceRoot, project, configPath, { ...options, yes: !process.stdin.isTTY });
   }
 
@@ -56,6 +120,7 @@ async function main() {
     return;
   }
 
+  await ensureAngularExportSetup(workspaceRoot, angularWorkspace, project, options);
   await writeRoutesFile(workspaceRoot, routes);
   await runAngularBuild(workspaceRoot, project.name);
   await copyHtmlOutput(workspaceRoot, project, config, routes);
@@ -111,7 +176,7 @@ async function initConfig(workspaceRoot, project, configPath, options) {
   const discoveredRoutes = await discoverRoutes(workspaceRoot, project);
   const interactive = process.stdin.isTTY && !options.yes;
   const config = {
-    $schema: './export-views.schema.json',
+    $schema: './export-html.schema.json',
     outputDir: 'HTML',
     cleanHtml: true,
     routes: [],
@@ -145,6 +210,170 @@ async function initConfig(workspaceRoot, project, configPath, options) {
 
   await writeJson(configPath, config);
   console.log(`Configuracion generada en ${path.relative(workspaceRoot, configPath)}.`);
+}
+
+async function ensureAngularExportSetup(workspaceRoot, angularWorkspace, project, options) {
+  await ensureNaufFiles(workspaceRoot);
+  await ensureAngularWorkspaceConfig(workspaceRoot, angularWorkspace, project);
+  await ensureTsConfig(workspaceRoot);
+  await ensureDependencies(workspaceRoot, options);
+}
+
+async function ensureNaufFiles(workspaceRoot) {
+  const naufRoot = path.join(workspaceRoot, NAUF_DIR);
+  await fs.mkdir(naufRoot, { recursive: true });
+
+  const schemaPath = path.join(workspaceRoot, SCHEMA_FILE);
+  if (!existsSync(schemaPath)) {
+    await writeJson(schemaPath, EXPORT_SCHEMA);
+  }
+
+  const serverConfigPath = path.join(workspaceRoot, SERVER_CONFIG_FILE);
+  if (!existsSync(serverConfigPath)) {
+    await fs.writeFile(serverConfigPath, getServerConfigSource(), 'utf8');
+  }
+
+  const serverEntryPath = path.join(workspaceRoot, SERVER_ENTRY_FILE);
+  if (!existsSync(serverEntryPath)) {
+    await fs.writeFile(serverEntryPath, getServerEntrySource(), 'utf8');
+  }
+}
+
+async function ensureAngularWorkspaceConfig(workspaceRoot, angularWorkspace, project) {
+  const buildOptions = angularWorkspace.projects?.[project.name]?.architect?.build?.options;
+  if (!buildOptions) {
+    throw new Error(`No se encontro architect.build.options para ${project.name}.`);
+  }
+
+  let changed = false;
+  if (buildOptions.server !== SERVER_ENTRY_FILE) {
+    buildOptions.server = SERVER_ENTRY_FILE;
+    project.buildOptions.server = SERVER_ENTRY_FILE;
+    changed = true;
+  }
+
+  const prerender = buildOptions.prerender;
+  if (
+    typeof prerender !== 'object'
+    || prerender.routesFile !== ROUTES_FILE
+    || prerender.discoverRoutes !== false
+  ) {
+    buildOptions.prerender = {
+      routesFile: ROUTES_FILE,
+      discoverRoutes: false
+    };
+    project.buildOptions.prerender = buildOptions.prerender;
+    changed = true;
+  }
+
+  if (buildOptions.outputMode !== undefined) {
+    delete buildOptions.outputMode;
+    delete project.buildOptions.outputMode;
+    changed = true;
+  }
+
+  if (changed) {
+    await writeJson(path.join(workspaceRoot, 'angular.json'), angularWorkspace);
+  }
+}
+
+async function ensureTsConfig(workspaceRoot) {
+  const tsConfigPath = path.join(workspaceRoot, 'tsconfig.app.json');
+  const tsConfig = await readJson(tsConfigPath);
+  const files = Array.isArray(tsConfig.files) ? tsConfig.files : [];
+
+  if (!files.includes(SERVER_ENTRY_FILE)) {
+    tsConfig.files = [...files, SERVER_ENTRY_FILE];
+    await writeJson(tsConfigPath, tsConfig);
+  }
+}
+
+async function ensureDependencies(workspaceRoot, options) {
+  const packagePath = path.join(workspaceRoot, 'package.json');
+  const packageJson = await readJson(packagePath);
+  const dependencies = {
+    ...(packageJson.dependencies ?? {}),
+    ...(packageJson.devDependencies ?? {})
+  };
+  const missing = ['@angular/ssr', '@angular/platform-server', 'parse5']
+    .filter((dependency) => !dependencies[dependency]);
+
+  if (!missing.length) {
+    return;
+  }
+
+  const installArgs = await getInstallArgs(workspaceRoot, missing);
+  const message = `Se instalaran dependencias necesarias para export-html: ${installArgs.join(', ')}. Continuar?`;
+  const shouldInstall = options.yes || !process.stdin.isTTY || await confirm(message, true);
+
+  if (!shouldInstall) {
+    throw new Error(`Faltan dependencias requeridas: ${missing.join(', ')}.`);
+  }
+
+  await runPackageInstall(workspaceRoot, installArgs);
+}
+
+async function getInstallArgs(workspaceRoot, missing) {
+  const args = [];
+
+  for (const dependency of missing) {
+    if (dependency === '@angular/platform-server') {
+      args.push(`${dependency}@${await getAngularCoreVersion(workspaceRoot)}`);
+    } else if (dependency === '@angular/ssr') {
+      args.push(`${dependency}@${await getAngularCliVersion(workspaceRoot)}`);
+    } else if (dependency === 'parse5') {
+      args.push('parse5@^7.3.0');
+    }
+  }
+
+  return args;
+}
+
+async function getAngularCoreVersion(workspaceRoot) {
+  return await getInstalledPackageVersion(workspaceRoot, '@angular/core')
+    ?? await getPackageRange(workspaceRoot, '@angular/core')
+    ?? '^19.0.0';
+}
+
+async function getAngularCliVersion(workspaceRoot) {
+  return await getInstalledPackageVersion(workspaceRoot, '@angular/cli')
+    ?? await getInstalledPackageVersion(workspaceRoot, '@angular-devkit/build-angular')
+    ?? await getPackageRange(workspaceRoot, '@angular/cli')
+    ?? '^19.0.0';
+}
+
+async function getInstalledPackageVersion(workspaceRoot, packageName) {
+  const packagePath = path.join(workspaceRoot, 'node_modules', ...packageName.split('/'), 'package.json');
+  if (!existsSync(packagePath)) {
+    return undefined;
+  }
+
+  return (await readJson(packagePath)).version;
+}
+
+async function getPackageRange(workspaceRoot, packageName) {
+  const packageJson = await readJson(path.join(workspaceRoot, 'package.json'));
+  return packageJson.dependencies?.[packageName] ?? packageJson.devDependencies?.[packageName];
+}
+
+async function runPackageInstall(workspaceRoot, installArgs) {
+  const packageManager = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+
+  await new Promise((resolve, reject) => {
+    const child = spawn(packageManager, ['install', ...installArgs, '--save'], {
+      cwd: workspaceRoot,
+      stdio: 'inherit'
+    });
+
+    child.on('error', reject);
+    child.on('close', (code) => {
+      if (code === 0) {
+        resolve();
+      } else {
+        reject(new Error(`${packageManager} install termino con codigo ${code}.`));
+      }
+    });
+  });
 }
 
 async function discoverRoutes(workspaceRoot, project) {
@@ -645,11 +874,44 @@ async function prompt(question) {
 }
 
 async function readJson(filePath) {
-  return JSON.parse(await fs.readFile(filePath, 'utf8'));
+  return JSON.parse(stripJsonComments(await fs.readFile(filePath, 'utf8')));
 }
 
 async function writeJson(filePath, data) {
+  await fs.mkdir(path.dirname(filePath), { recursive: true });
   await fs.writeFile(filePath, `${JSON.stringify(data, null, 2)}\n`, 'utf8');
+}
+
+function stripJsonComments(source) {
+  return source
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/^\s*\/\/.*$/gm, '');
+}
+
+function getServerConfigSource() {
+  return `import { ApplicationConfig, mergeApplicationConfig } from '@angular/core';
+import { provideServerRendering } from '@angular/platform-server';
+
+import { appConfig } from '../src/app/app.config';
+
+const serverConfig: ApplicationConfig = {
+  providers: [provideServerRendering()]
+};
+
+export const config = mergeApplicationConfig(appConfig, serverConfig);
+`;
+}
+
+function getServerEntrySource() {
+  return `import { BootstrapContext, bootstrapApplication } from '@angular/platform-browser';
+
+import { AppComponent } from '../src/app/app.component';
+import { config } from './app.config.server';
+
+const bootstrap = (context: BootstrapContext) => bootstrapApplication(AppComponent, config, context);
+
+export default bootstrap;
+`;
 }
 
 function escapeRegex(value) {

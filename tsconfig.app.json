@@ -8,7 +8,7 @@
   },
   "files": [
     "src/main.ts",
-    "src/main.server.ts"
+    "NAUF/main.server.ts"
   ],
   "include": [
     "src/**/*.d.ts"
